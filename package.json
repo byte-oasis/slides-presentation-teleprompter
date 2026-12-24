@@ -1,0 +1,12 @@
+{
+  "name": "slides-presentation-teleprompter",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Slides and a synced teleprompter for the talk How Spring Boot starts",
+  "scripts": {
+    "start": "node tools/serve.mjs",
+    "build": "node tools/build.mjs",
+    "test": "node --test"
+  },
+  "engines": { "node": ">=20" }
+}

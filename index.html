@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>How Spring Boot starts: slides and teleprompter</title>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<main id="app">
+  <section id="stage" aria-label="Slide">
+    <div id="slide"></div>
+    <div id="mini">
+      <button data-do="back" aria-label="Back">◀</button><span id="count"></span><button data-do="next" aria-label="Next">▶</button>
+      <button data-do="prompter">Show teleprompter</button>
+    </div>
+  </section>
+  <div id="split" role="separator" tabindex="0" aria-label="Resize the teleprompter"></div>
+  <section id="prompter" aria-label="Teleprompter">
+    <header><b id="where"></b><span id="upnext"></span><span id="elapsed" title="Time used">0:00</span><span id="left" title="Time left"></span></header>
+    <div id="reader"><div id="scroll" tabindex="0" aria-label="Script"></div><i id="mark" aria-hidden="true"></i></div>
+    <footer>
+      <button id="play" data-do="play">Start</button>
+      <button data-do="back" aria-label="Back one step" title="Back one step (←)">◀</button>
+      <select id="jump" aria-label="Go to slide"></select>
+      <button data-do="next" aria-label="Next step" title="Next step (→)">▶</button>
+      <span class="g"><button data-do="slower" aria-label="Slower">−</button><output id="wpm"></output><button data-do="faster" aria-label="Faster">+</button></span>
+      <button data-do="more" id="more" aria-expanded="false">More</button>
+      <button data-do="prompter" class="strong" title="Hide or show (T)">Hide</button>
+      <div class="more" id="extra" hidden>
+        <span class="g"><button data-do="smaller" aria-label="Smaller text">A−</button><button data-do="larger" aria-label="Larger text">A+</button></span>
+        <button data-do="mirror" id="mirror" aria-pressed="false">Mirror</button>
+        <button data-do="place" id="place"></button>
+        <button data-do="reset">Reset</button>
+        <button data-do="audience" title="A second window with only the slides">Audience window</button>
+        <button data-do="full" id="full">Full screen</button>
+      </div>
+    </footer>
+  </section>
+</main>
+<script src="js/talk.js"></script>
+<script src="js/slides.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
