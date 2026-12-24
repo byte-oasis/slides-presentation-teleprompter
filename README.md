@@ -4,7 +4,9 @@ A web app that shows slides and a teleprompter side by side, and keeps them in s
 
 ## Open it
 
-Double-click **`presentation.html`**. It’s one file, needs no server, and works offline.
+**Online:** https://byte-oasis.github.io/slides-presentation-teleprompter/
+
+**Offline:** double-click **`presentation.html`**. It’s one file, needs no server, and works offline.
 
 To work on the slides or the script, use Node 20 or later. There is nothing to install.
 
@@ -52,6 +54,10 @@ Notes pages have no slide, and automatic scrolling skips them.
 ```
 
 **The slides** are in `js/slides.js`, in the same order as the script. `on(1, ...)` appears with the second paragraph, `on(2, ...)` with the third, and so on. If you add or remove a paragraph, change the steps too. `npm test` names any slide that doesn’t match.
+
+## Publish
+
+Every push to `main` runs the tests, then publishes the app to GitHub Pages (`.github/workflows/pages.yml`). If a test fails, the published version stays as it was. After you change the script or the slides, run `npm run build` before you push.
 
 ## Files
 
