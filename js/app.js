@@ -1,12 +1,15 @@
 /* One position drives everything: a step in the script, and how much of it has been read.
    The slide, the scrolling text and the audience window all follow that position. */
 const KEYS = { ' ': 'play', ArrowRight: 'next', PageDown: 'next', ArrowLeft: 'back', PageUp: 'back', ArrowUp: 'faster', ArrowDown: 'slower', Home: 'start', End: 'end',
-  t: 'prompter', T: 'prompter', m: 'mirror', M: 'mirror', p: 'place', P: 'place', f: 'full', F: 'full', a: 'audience', A: 'audience', '+': 'larger', '=': 'larger', '-': 'smaller' };
+  t: 'prompter', T: 'prompter', m: 'mirror', M: 'mirror', p: 'place', P: 'place', f: 'full', F: 'full', a: 'audience', A: 'audience', '+': 'larger', '=': 'larger', '-': 'smaller', w: 'pop', W: 'pop' };
 (async function () {
   const $ = (id) => document.getElementById(id), root = document.documentElement;
-  const audience = new URLSearchParams(location.search).get('view') === 'audience';
+  const view = new URLSearchParams(location.search).get('view');
+  const audience = view === 'audience', popup = view === 'prompter' && !!opener; // popup: only the teleprompter
+  const trusted = (e) => location.protocol === 'file:' || e.origin === location.origin;
   const keep = { wpm: 130, fs: innerWidth < 700 ? 26 : 36, size: 42, mirror: false, top: false, shown: true };
   try { Object.assign(keep, JSON.parse(localStorage.slidesPrompter || '{}')); } catch (e) {}
+  if (popup) { keep.shown = true; root.classList.add('only'); document.title = 'Teleprompter'; }
   const save = () => { try { localStorage.slidesPrompter = JSON.stringify(keep); } catch (e) {} };
 
   let source = $('talk')?.textContent;
@@ -35,9 +38,9 @@ const KEYS = { ' ': 'play', ArrowRight: 'next', PageDown: 'next', ArrowLeft: 'ba
 
   /* ---------- Audience window ---------- */
   if (audience) {
-    root.classList.add('solo', 'audience');
+    root.classList.add('solo', 'audience'); document.title = 'Slides';
     paint(0, 0);
-    addEventListener('message', (e) => { if (e.source === opener && e.data?.deck === 'at') paint(e.data.slide, e.data.step); });
+    addEventListener('message', (e) => { if (trusted(e) && e.source === opener && e.data?.deck === 'at') paint(e.data.slide, e.data.step); });
     const tell = (m) => opener?.postMessage({ deck: 'do', ...m }, '*');
     tell({}); setInterval(() => tell({}), 1000); // says hello again if the main window was reloaded
     addEventListener('keydown', (e) => {
@@ -78,11 +81,40 @@ const KEYS = { ' ': 'play', ArrowRight: 'next', PageDown: 'next', ArrowLeft: 'ba
   const clock = (t) => { t = Math.max(0, Math.round(t)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
   const send = () => second?.postMessage({ deck: 'at', slide: steps[at].slide, step: steps[at].step }, '*');
 
+
+  /* ---------- Teleprompter window ----------
+     While it is open, that window does the scrolling and keeps the time. This window follows it,
+     and passes on the keys. When it closes, this window carries on from the same place. */
+  let remote = null, given = false, putBack = false, ignore = 0;
+  const state = () => ({ at, part, elapsed, playing, wpm: keep.wpm, fs: keep.fs, mirror: keep.mirror });
+  const adopt = (s) => { at = Math.max(0, Math.min(steps.length - 1, s.at)); part = s.part; elapsed = s.elapsed; keep.wpm = s.wpm; keep.fs = s.fs; keep.mirror = s.mirror; };
+  let latest = null;
+  function report(kind) { if (popup && given) opener?.postMessage({ deck: kind, state: state(), putBack }, '*'); }
+  function follow(w, s) { // main window: the teleprompter window is in charge
+    const fresh = remote !== w;
+    if (fresh) { if (playing) play(false); remote = w; }
+    if (s) { latest = s; adopt(s); }
+    if (fresh) layout(); else show();
+  }
+  function dock(visible) { // main window: in charge again
+    if (!remote) return;
+    const s = latest; remote = null; ignore = performance.now() + 1500; keep.shown = visible;
+    if (s) adopt(s);
+    layout(); if (s?.playing) play(true);
+  }
+  let hush; const note = (s) => { $('note').textContent = s; $('note').hidden = false; clearTimeout(hush); hush = setTimeout(() => { $('note').hidden = true; }, 6000); };
+  const openView = (name, size) => {
+    const u = new URL(location.href); u.searchParams.set('view', name); u.hash = '';
+    const w = open(u, name, size); if (!w) note('The browser blocked the new window. Allow pop-ups for this page, then try again.');
+    return w;
+  };
+
   function show() {
     const s = steps[at];
     if (shown !== at) {
       blocks[shown]?.classList.remove('now'); blocks[at].classList.add('now'); shown = at;
-      paint(s.slide, s.step); send();
+      if (!popup) paint(s.slide, s.step);
+      send(); report('state');
       $('where').textContent = `Slide ${s.slide + 1} / ${SLIDES.length}`; $('count').textContent = `${s.slide + 1} / ${SLIDES.length}`;
       $('upnext').textContent = s.slide + 1 < SLIDES.length ? `Next: ${title(s.slide + 1)}` : 'Last slide';
       $('jump').value = s.slide;
@@ -105,7 +137,7 @@ const KEYS = { ' ': 'play', ArrowRight: 'next', PageDown: 'next', ArrowLeft: 'ba
       show();
     }
     let moving = false;
-    if (keep.shown && free) {
+    if (keep.shown && !remote && free) {
       const gap = target() - box.scrollTop;
       moving = Math.abs(gap) > 1;
       box.scrollTop += Math.abs(gap) < 3 ? gap : gap * Math.min(1, dt * 9);
@@ -138,13 +170,13 @@ const KEYS = { ' ': 'play', ArrowRight: 'next', PageDown: 'next', ArrowLeft: 'ba
   function layout() {
     const tall = innerHeight > innerWidth, side = tall ? 'below' : keep.top ? 'top' : 'right';
     ['below', 'top', 'right'].forEach((c) => root.classList.toggle(c, c === side));
-    root.classList.toggle('solo', !keep.shown); root.classList.toggle('mirrored', keep.mirror);
+    root.classList.toggle('solo', !keep.shown || !!remote); root.classList.toggle('mirrored', keep.mirror);
     root.style.setProperty('--size', keep.size + '%'); root.style.setProperty('--fs', keep.fs + 'px');
     $('mirror').setAttribute('aria-pressed', keep.mirror); $('place').textContent = keep.top ? 'Move to side' : 'Move to top'; $('place').hidden = tall;
     $('split').setAttribute('aria-orientation', side === 'right' ? 'vertical' : 'horizontal'); $('split').setAttribute('aria-valuenow', keep.size);
     $('wpm').textContent = keep.wpm + ' wpm'; save(); settle(); show();
   }
-  function settle() { if (!keep.shown) return; const begun = at || part || playing; measure(); if (begun) box.scrollTop = target(); }
+  function settle() { if (!keep.shown || remote) return; const begun = at || part || playing; measure(); if (begun) box.scrollTop = target(); }
   const resize = (percent) => { keep.size = Math.round(Math.max(20, Math.min(75, percent))); layout(); };
   $('split').addEventListener('pointerdown', (e) => {
     $('split').setPointerCapture(e.pointerId);
@@ -169,26 +201,59 @@ const KEYS = { ' ': 'play', ArrowRight: 'next', PageDown: 'next', ArrowLeft: 'ba
     prompter: () => { keep.shown = !keep.shown; layout(); if (keep.shown) $('scroll').focus({ preventScroll: true }); else { document.activeElement?.blur(); root.classList.remove('awake'); } },
     more: () => { const x = $('extra'); x.hidden = !x.hidden; $('more').setAttribute('aria-expanded', !x.hidden); settle(); },
     reset: () => { play(false); elapsed = 0; go(0); },
-    audience: () => { const u = new URL(location.href); u.searchParams.set('view', 'audience'); u.hash = ''; second = open(u, 'audience', 'width=1280,height=760'); },
+    audience: () => { second = openView('audience', 'width=1280,height=760') || second; },
+    pop: () => { // the new window says hello when it is ready, and only then does this one hide the text
+      if (popup) { putBack = true; report('bye'); setTimeout(close, 400); } // the main window closes this one when it has taken over
+      else if (remote) { const w = remote; dock(true); w.close(); }
+      else openView('prompter', 'width=760,height=720');
+    },
     full: () => { if (document.fullscreenElement) document.exitFullscreen(); else root.requestFullscreen?.().catch(() => {}); },
   };
+  const HERE = ['pop', 'prompter', 'audience', 'full'];
+  function act(name) {
+    if (popup && ['prompter', 'audience', 'place'].includes(name)) return;
+    if (!remote || HERE.includes(name)) return DO[name === 'prompter' && remote ? 'pop' : name]();
+    remote.postMessage({ deck: 'act', name }, '*');
+  }
   function key(k, shift) {
     const name = KEYS[k]; if (!name) return false;
-    DO[shift && name === 'next' ? 'nextSlide' : shift && name === 'back' ? 'backSlide' : name](); return true;
+    act(shift && name === 'next' ? 'nextSlide' : shift && name === 'back' ? 'backSlide' : name); return true;
   }
-  document.addEventListener('click', (e) => { const b = e.target.closest('[data-do]'); if (b) DO[b.dataset.do](); else if (e.target.closest('#stage')) DO.next(); });
+  document.addEventListener('click', (e) => { const b = e.target.closest('[data-do]'); if (b) act(b.dataset.do); else if (e.target.closest('#stage')) act('next'); });
   $('jump').onchange = (e) => { go(first(+e.target.value)); e.target.blur(); };
   addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey || e.target.tagName === 'SELECT') return;
     if ((e.key === ' ' || e.key === 'Enter') && e.target.tagName === 'BUTTON') return;
     if (key(e.key, e.shiftKey)) e.preventDefault();
   });
-  addEventListener('message', (e) => { if (e.data?.deck !== 'do' || !e.source || e.source === window) return; second = e.source; if (e.data.key) key(e.data.key, e.data.shift); else send(); });
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d?.deck || !trusted(e) || !e.source || e.source === window) return;
+    if (popup) {
+      if (e.source !== opener) return;
+      if (d.deck === 'take' && !given) { adopt(d.state); given = true; layout(); if (d.state.playing) play(true); report('state'); }
+      else if (d.deck === 'act' && DO[d.name]) act(d.name);
+      return;
+    }
+    if (d.deck === 'do') { second = e.source; if (d.key) key(d.key, d.shift); else send(); } // audience window
+    else if (d.deck === 'hello') { const s = remote ? latest || state() : state(); e.source.postMessage({ deck: 'take', state: s }, '*'); follow(e.source, s); }
+    else if (d.deck === 'state') { if (performance.now() > ignore) follow(e.source, d.state); }
+    else if (d.deck === 'bye' && e.source === remote) {
+      latest = d.state;
+      if (d.putBack) { dock(true); e.source.close(); }
+      else setTimeout(() => { if (remote?.closed) dock(false); }, 150); // not when it is only reloading
+    }
+  });
+  if (popup) {
+    const hello = () => { if (!given) opener?.postMessage({ deck: 'hello' }, '*'); else report('state'); };
+    hello(); setInterval(hello, 1000); // also tells a main window that was reloaded
+    addEventListener('pagehide', () => report('bye'));
+  } else setInterval(() => { if (remote?.closed) dock(false); }, 1000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && playing) navigator.wakeLock?.request('screen').then((l) => { lock = l; }).catch(() => {}); });
   addEventListener('resize', layout);
 
   const from = first(parseInt(location.hash.slice(1), 10) - 1);
   if (from > 0) at = from;
+  if (popup) { $('pop').textContent = 'Put back'; $('pop').title = 'Back to the main window (W)'; $('pop').classList.add('strong'); }
   layout();
   document.fonts?.ready.then(settle);
 })();

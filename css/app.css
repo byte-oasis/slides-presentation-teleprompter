@@ -17,6 +17,10 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font-family
 .top #split,.below #split{cursor:row-resize}.top #split::after,.below #split::after{width:44px;height:4px}
 .solo #prompter,.solo #split{display:none}
 
+/* The teleprompter in its own window */
+.only #stage,.only #split,.only [data-do=prompter],.only [data-do=audience],.only #place{display:none}.only #prompter{flex:1}
+#note{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);max-width:min(90vw,34em);margin:0;padding:14px 20px;border-radius:12px;background:var(--p-bar);color:#fff;font-size:17px;line-height:1.4;box-shadow:0 0 0 1px #465061}
+
 #mini{position:absolute;right:16px;bottom:16px;display:none;gap:8px;align-items:center;padding:8px;border-radius:12px;background:var(--p-bar);color:#fff;opacity:0;transition:opacity .2s;font-variant-numeric:tabular-nums}
 .solo #mini{display:flex}.awake #mini,#mini:focus-within{opacity:1}.solo:not(.awake) #stage{cursor:none}
 .audience #mini{display:none}

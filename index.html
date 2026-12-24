@@ -26,6 +26,7 @@
       <button data-do="next" aria-label="Next step" title="Next step (→)">▶</button>
       <span class="g"><button data-do="slower" aria-label="Slower">−</button><output id="wpm"></output><button data-do="faster" aria-label="Faster">+</button></span>
       <button data-do="more" id="more" aria-expanded="false">More</button>
+      <button data-do="pop" id="pop" title="Teleprompter in its own window (W)">Pop out</button>
       <button data-do="prompter" class="strong" title="Hide or show (T)">Hide</button>
       <div class="more" id="extra" hidden>
         <span class="g"><button data-do="smaller" aria-label="Smaller text">A−</button><button data-do="larger" aria-label="Larger text">A+</button></span>
@@ -38,6 +39,7 @@
     </footer>
   </section>
 </main>
+<p id="note" role="status" hidden></p>
 <script src="js/talk.js"></script>
 <script src="js/slides.js"></script>
 <script src="js/app.js"></script>
